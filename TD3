@@ -1,0 +1,55 @@
+ #include "stm32f4xx.h"
+
+int main(void) {
+  // Activer l'horloge pour le port C (GPIOC)
+  RCC->AHB1ENR |= 0x00000004;
+
+  // Configurer les broches PC6 et PC7 en mode alternatif (pour la fonction Timer 3)
+  GPIOC->MODER |= 0x00002005;
+
+  // Configurer les broches alternatives AF2 pour le Timer 3 sur PC6 et PC7
+  GPIOC->AFR[0] |= 0x02000000;
+  GPIOC->AFR[0] |= 0x20000000;
+
+  // Mettre la sortie initiale à 0 (facultatif)
+  GPIOC->ODR = 0;
+
+  // Activer l'horloge pour le Timer 3
+  RCC->APB1ENR |= 0x00000002;
+
+  // Désactiver le Timer 3 pendant la configuration
+  TIM3->CR1 &= ~0x00000001;
+
+  // Configurer le prescaler pour obtenir une base de temps appropriée
+  TIM3->PSC = 488 - 1; // Exemple de valeur, à ajuster selon la fréquence du bus APB1 et la résolution souhaitée
+
+  // Configurer la valeur de l'Auto-Reload Register (ARR) pour définir la période
+  TIM3->ARR = 65439; // Exemple de valeur pour une période plus longue
+
+  // Configurer le mode de capture/comparaison 1 en mode PWM 1
+  TIM3->CCMR1 |= 0x00000060; // OC1M[2:0] = 110 pour PWM mode 1
+  TIM3->CCMR1 |= 0x00000004; // Activer le preload enable pour le registre CCR1
+
+  // Configurer la valeur du Capture/Compare Register 1 (duty cycle)
+  TIM3->CCR1 = 32719; // Exemple pour un duty cycle d'environ 50%
+
+  // Activer la sortie du canal 1 en mode complémentaire (si nécessaire)
+  // TIM3->CCER |= 0x00000004;
+
+  // Activer la sortie du canal 1
+  TIM3->CCER |= 0x00000001;
+
+  // Activer le Timer 3
+  TIM3->CR1 |= 0x00000001;
+
+  while (1) {
+    // Vérifier si l'événement de mise à jour (Update Event) s'est produit
+    if ((TIM3->SR & 0x00000001) == 0x00000001) {
+      // Effacer le flag de l'événement de mise à jour
+      TIM3->SR &= ~0x00000001;
+
+      // Inverser l'état de la broche PC3 (exemple de manipulation de GPIO)
+      GPIOC->ODR ^= 0x00000008;
+    }
+  }
+}
